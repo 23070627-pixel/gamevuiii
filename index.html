@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Dodge Game - GitHub Version</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #111;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      min-height: 100vh;
+      padding-top: 20px;
+    }
+
+    h1 {
+      margin-bottom: 10px;
+    }
+
+    #info {
+      margin-bottom: 10px;
+      text-align: center;
+    }
+
+    #gameContainer {
+      position: relative;
+      border: 2px solid #fff;
+      margin-top: 10px;
+    }
+
+    #gameCanvas {
+      background: #222;
+      display: block;
+    }
+
+    #scoreBoard {
+      margin-top: 10px;
+      font-size: 18px;
+    }
+
+    #controls {
+      margin-top: 10px;
+      font-size: 14px;
+      opacity: 0.8;
+    }
+
+    #startBtn {
+      margin-top: 10px;
+      padding: 8px 16px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <h1>🎮 Dodge Game</h1>
+  <div id="info">
+    Di chuyển sang trái/phải để né các khối đỏ rơi xuống!<br>
+    Chơi trên VS Code + GitHub Pages rất hợp luôn 😎
+  </div>
+
+  <button id="startBtn">Start / Restart</button>
+
+  <div id="gameContainer">
+    <canvas id="gameCanvas" width="400" height="500"></canvas>
+  </div>
+
+  <div id="scoreBoard">
+    Điểm: <span id="score">0</span> |
+    Kỷ lục: <span id="highScore">0</span>
+  </div>
+
+  <div id="controls">
+    Điều khiển: ← &nbsp;→ (trái / phải)
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const startBtn = document.getElementById('startBtn');
+    const scoreEl = document.getElementById('score');
+    const highScoreEl = document.getElementById('highScore');
+
+    const width = canvas.width;
+    const height = canvas.height;
+
+    // Người chơi
+    const player = {
+      x: width / 2 - 20,
+      y: height - 50,
+      w: 40,
+      h: 40,
+      speed: 6,
+      dx: 0
+    };
+
+    // Chướng ngại vật
+    let obstacles = [];
+    let score = 0;
+    let highScore = 0;
+    let gameOver = false;
+    let gameStarted = false;
+    let spawnTimer = 0;
+
+    // Bắt phím
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') {
+        player.dx = -player.speed;
+      } else if (e.key === 'ArrowRight') {
+        player.dx = player.speed;
+      }
+    });
+
+    document.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        player.dx = 0;
+      }
+    });
+
+    startBtn.addEventListener('click', startGame);
+
+    function startGame() {
+      // reset
+      obstacles = [];
+      score = 0;
+      scoreEl.textContent = score;
+      player.x = width / 2 - player.w / 2;
+      player.y = height - 60;
+      gameOver = false;
+      gameStarted = true;
+      spawnTimer = 0;
+      loop();
+    }
+
+    function spawnObstacle() {
+      const w = randomRange(30, 60);
+      const x = randomRange(0, width - w);
+      const speed = randomRange(2, 5 + score / 50); // khó dần khi điểm tăng
+
+      obstacles.push({
+        x: x,
+        y: -40,
+        w: w,
+        h: 30,
+        speed: speed
+      });
+    }
+
+    function randomRange(min, max) {
+      return Math.random() * (max - min) + min;
+    }
+
+    function update() {
+      if (!gameStarted || gameOver) return;
+
+      // Cập nhật vị trí người chơi
+      player.x += player.dx;
+      if (player.x < 0) player.x = 0;
+      if (player.x + player.w > width) player.x = width - player.w;
+
+      // Tạo chướng ngại vật theo thời gian
+      spawnTimer++;
+      if (spawnTimer > 40) {
+        spawnObstacle();
+        spawnTimer = 0;
+      }
+
+      // Cập nhật chướng ngại vật
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const ob = obstacles[i];
+        ob.y += ob.speed;
+
+        // Nếu rơi khỏi màn hình -> tăng điểm
+        if (ob.y > height) {
+          obstacles.splice(i, 1);
+          score++;
+          scoreEl.textContent = score;
+        } else if (checkCollision(player, ob)) {
+          // va chạm -> game over
+          gameOver = true;
+          if (score > highScore) {
+            highScore = score;
+            highScoreEl.textContent = highScore;
+          }
+          alert('Game Over! Điểm của bạn: ' + score);
+        }
+      }
+    }
+
+    function checkCollision(a, b) {
+      return (
+        a.x < b.x + b.w &&
+        a.x + a.w > b.x &&
+        a.y < b.y + b.h &&
+        a.y + a.h > b.y
+      );
+    }
+
+    function drawPlayer() {
+      ctx.fillStyle = '#00ff7f'; // xanh
+      ctx.fillRect(player.x, player.y, player.w, player.h);
+    }
+
+    function drawObstacles() {
+      ctx.fillStyle = '#ff4b4b'; // đỏ
+      obstacles.forEach((ob) => {
+        ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+      });
+    }
+
+    function drawBackground() {
+      ctx.fillStyle = '#222';
+      ctx.fillRect(0, 0, width, height);
+    }
+
+    function loop() {
+      if (!gameStarted) return;
+
+      drawBackground();
+      update();
+      drawObstacles();
+      drawPlayer();
+
+      if (!gameOver) {
+        requestAnimationFrame(loop);
+      } else {
+        // sau khi thua thì dừng, chờ bấm start
+      }
+    }
+
+    // Lần đầu mở web, vẽ màn hình chờ
+    drawBackground();
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.font = '18px Arial';
+    ctx.fillText('Nhấn "Start / Restart" để chơi', width / 2, height / 2);
+  </script>
+</body>
+</html>
